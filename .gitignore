@@ -6,4 +6,5 @@ out
 .env
 
 data/questions.json
+data/exams.json
 
