@@ -8,3 +8,6 @@ out
 data/questions.json
 data/exams.json
 
+data/generated
+data/generated/**
+

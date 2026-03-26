@@ -1,0 +1,246 @@
+FR03 — Exam Generation (PDF + CSV)
+==================================
+
+Objetivo
+--------
+Implementar a funcionalidade de geração de provas individualizadas (PDF) e de um gabarito correspondente (CSV),
+com randomização de ordem de questões e alternativas, mantendo rastreabilidade para correção futura.
+
+Requisitos cobertos (system_requirements.txt)
+---------------------------------------------
+- FR03.1: número de provas a gerar (entrada do usuário)
+- FR03.2: randomizar ordem de questões e alternativas para cada prova
+- FR03.3: gerar PDFs com cabeçalho, corpo, rodapé (identificador) e seção final (Nome/CPF)
+- FR03.4: gerar CSV de gabarito alinhado a cada prova gerada
+
+Diretrizes arquiteturais (architect.md)
+---------------------------------------
+- Separar: domínio → use-cases → integração (Next) → apresentação → infra.
+- Preferir execução server-side; Client Component apenas onde houver interatividade.
+- Manter lógica de negócio fora de páginas/route handlers.
+- Tornar randomização testável e determinística quando necessário.
+
+
+Plano detalhado por item
+========================
+
+A) Entrada + UI de geração (FR03.1)
+----------------------------------
+1) Definir contratos (domain / application)
+   - Criar um tipo/input `GenerateExamsInput` com:
+     - `examId` (string)
+     - `count` (number)
+     - `courseName` (string)
+     - `instructorName` (string)
+     - `date` (string ISO ou yyyy-mm-dd; escolher 1 padrão)
+   - Definir um tipo de saída `GenerateExamsResult` com:
+     - `batchId` (string)
+     - lista de artefatos gerados (ex.: caminhos/nomes de PDFs e do CSV)
+     - metadata necessária para auditoria (ex.: seeds e examNumbers)
+
+2) Validar entrada (domain)
+   - Usar Zod:
+     - `count` >= 1 (e impor limite prático, ex.: <= 200, para evitar travar o servidor)
+     - `courseName`/`instructorName` não vazios
+     - `date` válido (conforme padrão escolhido)
+     - `examId` não vazio
+   - Retornar erros claros (ValidationError) com detalhes por campo.
+
+3) Definir rota/tela para iniciar o fluxo (presentation)
+   - Criar uma página de geração por exame:
+     - opção 1: `/exams/[id]/generate`
+     - opção 2: `/generation?examId=...`
+   - UI: formulário com campos:
+     - curso/assunto, professor, data, quantidade
+   - Exibir resumo do exame selecionado (título, formato, número de questões).
+
+4) Escolher integração Next.js (framework)
+   - Preferir Server Action para submissão do formulário:
+     - `action={generateExams}`
+   - Alternativamente, Route Handler para “job”: `POST /api/generation`.
+   - Regra: route handler não deve conter lógica de randomização/PDF/CSV; apenas delegar ao use-case.
+
+5) Preparar “output directory strategy” (infra)
+   - Definir diretório de saída (ex.: `data/generated/`).
+   - Definir `batchId`:
+     - ex.: `YYYYMMDD-HHMMSS-<randomShort>` ou UUID.
+   - Criar subpastas:
+     - `data/generated/<batchId>/pdf/`
+     - `data/generated/<batchId>/meta/`
+   - Registrar um arquivo metadata do batch:
+     - `data/generated/<batchId>/meta/batch.json`
+
+
+B) Randomização rastreável e determinística (FR03.2 + NFR03 + NFR06)
+--------------------------------------------------------------------
+1) Definir modelo gerado (domain)
+   - Criar um tipo `GeneratedExam` contendo:
+     - `batchId`, `examNumber`
+     - `sourceExamId`
+     - `seed`
+     - `generatedAt`
+     - `questions`: array com:
+       - `questionId`
+       - `alternativeOrder`: array de índices (ou ids) na ordem gerada
+
+2) Implementar PRNG seeded + shuffle testável (lib / domain)
+   - Criar um PRNG simples (ex.: mulberry32/xorshift) com seed numérica.
+   - Implementar `shuffle<T>(items, rng)` (Fisher–Yates).
+   - Garantir pureza (sem Math.random) para testes determinísticos.
+
+3) Definir estratégia de seed por prova
+   - `batchSeed` (derivado de `batchId`) + `examNumber` → seed final.
+   - Ex.: `seed = hash32(batchId + ":" + examNumber)`
+   - Objetivo: mesma entrada → mesma prova (útil para reprocessar/depurar).
+
+4) Gerar ordens
+   - Para cada prova:
+     - randomizar `questionIds` do exame → ordem das questões
+     - para cada questão, randomizar ordem das alternativas
+   - Guardar `alternativeOrder` para mapear gabarito e render.
+
+5) Persistir metadata
+   - Salvar `GeneratedExam` para cada prova em:
+     - `data/generated/<batchId>/meta/generated-exams.json` (lista)
+   - Isso assegura rastreabilidade para FR04 (correção).
+
+6) Testes recomendados (tests)
+   - “Com seed fixa → mesma saída”
+   - “Seeds diferentes → saída diferente (probabilisticamente)”
+   - “Gabarito derivado bate com a estrutura gerada”
+
+
+C) Geração do PDF individual (FR03.3)
+------------------------------------
+1) Definir layout de PDF (presentation rules)
+   - Cabeçalho:
+     - Course/subject name
+     - Instructor name
+     - Date
+   - Corpo:
+     - Questões em ordem gerada
+     - Alternativas em ordem gerada
+   - Rodapé:
+     - Identificador único / exam number
+   - Seção final:
+     - Campo Nome do aluno
+     - Campo CPF
+
+2) Regras por formato de resposta (FR02.6/FR02.7)
+   - `letters`:
+     - listar alternativas com labels A, B, C...
+     - “espaço” para marcação (checkbox/bolinha)
+   - `powers_of_two`:
+     - associar pesos 1,2,4,8,... conforme posição (após randomização)
+     - instrução: “escreva a soma das alternativas selecionadas”
+     - campo para soma
+
+3) Escolher engine de PDF (infra)
+   - Opção recomendada para layout: HTML/CSS → PDF usando Playwright (server-side).
+   - Alternativa: pdf-lib (mais manual, mais tempo para layout).
+   - Critérios:
+     - facilidade de layout (tabelas, tipografia)
+     - determinismo e performance
+
+4) Implementar renderização
+   - Criar um renderer:
+     - `renderGeneratedExamHtml(generatedExam, context)` → string HTML
+     - `htmlToPdfBuffer(html)` → Buffer
+   - Garantir que o HTML inclui o examNumber visível.
+
+5) Naming e storage
+   - Nome padrão:
+     - `data/generated/<batchId>/pdf/<examNumber>.pdf`
+   - `examNumber` deve ser único dentro do batch e refletir o gabarito.
+
+6) Testes e validações
+   - Teste de integração:
+     - gerar 1 prova e verificar que o PDF existe e `size > 0`.
+   - (Opcional) snapshot/asserções de strings no HTML antes do PDF.
+
+
+D) Geração do CSV de gabarito (FR03.4)
+-------------------------------------
+1) Definir formato do CSV
+   - 1 linha por prova
+   - Colunas:
+     - `examNumber`
+     - `Q1`, `Q2`, ... `QN` (N = número de questões do exame)
+   - Manter consistência para FR04 (importação e correção).
+
+2) Derivar respostas corretas (a partir do GeneratedExam)
+   - Para cada questão:
+     - pegar alternativas na ordem gerada
+     - calcular as corretas conforme flags da questão original
+
+3) Encoding por formato
+   - `letters`:
+     - mapear posições corretas para letras (A,B,C,...)
+     - permitir múltiplas letras para múltipla escolha (ex.: "AC")
+     - decidir separador (ex.: sem separador "AC" ou "A|C"; documentar)
+   - `powers_of_two`:
+     - pesos por posição: 1,2,4,8...
+     - somar pesos das corretas (ex.: 1+4=5)
+     - armazenar número inteiro no CSV
+
+4) Gerar arquivo
+   - `data/generated/<batchId>/answer-key.csv`
+   - Incluir header row (colunas).
+
+5) Testes
+   - Unit test para:
+     - conversão correta (letters)
+     - soma correta (powers_of_two)
+   - Integração:
+     - gerar batch com 2 provas → CSV tem 2 linhas + header.
+
+
+E) Entrega/Download + UX do fluxo
+--------------------------------
+1) Opção de entrega dos arquivos
+   - Opção 1: gerar um ZIP do batch (PDFs + CSV)
+   - Opção 2: disponibilizar:
+     - download do CSV
+     - download de cada PDF individual
+
+2) Implementar endpoints de download (framework)
+   - Route Handlers de download (exemplos):
+     - `GET /api/generated/<batchId>/answer-key`
+     - `GET /api/generated/<batchId>/pdf/<examNumber>`
+     - `GET /api/generated/<batchId>/zip` (se usar zip)
+
+3) Tela de resultado
+   - Após gerar:
+     - mostrar batchId
+     - listar PDFs gerados
+     - link para baixar CSV
+     - link para baixar ZIP (se aplicável)
+
+4) Performance e limites
+   - Impor limite em `count`.
+   - Considerar executar geração em “job” async se `count` alto:
+     - inicialmente pode ser síncrono e simples; refatorar depois se necessário.
+
+5) Documentação
+   - Documentar:
+     - formato do CSV
+     - significado do examNumber e como ele se relaciona ao PDF
+     - diretório de saída e como limpar batches antigos
+
+
+Estrutura de pastas sugerida (para implementação)
+------------------------------------------------
+src/
+  modules/
+    generation/
+      domain/
+      server/
+      ui/
+    pdf/
+    csv/
+
+Notas
+-----
+- O FR03 depende do FR02 (exames) e do FR01 (questões) estarem consistentes.
+- O mapeamento (examNumber ↔ ordem gerada ↔ gabarito) é o ponto mais crítico para FR04.
+

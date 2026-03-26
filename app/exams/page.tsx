@@ -41,6 +41,7 @@ export default async function ExamsListPage() {
                 </div>
                 <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
                   <Link href={`/exams/${e.id}/edit`}>Editar</Link>
+                  <Link href={`/exams/${e.id}/generate`}>Gerar</Link>
                 </div>
               </div>
             </div>
