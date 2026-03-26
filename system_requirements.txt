@@ -1,0 +1,179 @@
+Detailed Functional and Non-Functional Requirements
+
+Source: Extracted from the “System” section of the provided PDF.
+
+1. Functional Requirements (FR)
+
+FR01 — Question Management
+The system must support full CRUD operations for multiple-choice questions.
+
+Features:
+- FR01.1: Create a question with:
+  - Statement (text)
+  - List of alternatives
+- FR01.2: Each alternative must include:
+  - Text description
+  - Boolean flag indicating whether it is correct
+- FR01.3: Update existing questions (statement and alternatives)
+- FR01.4: Delete questions
+- FR01.5: List all questions
+
+Business Rules:
+- At least one alternative must be marked as correct
+- A question cannot exist without alternatives
+
+FR02 — Exam Management
+The system must allow creation and management of exams based on previously created questions.
+
+Features:
+- FR02.1: Create an exam by selecting a set of existing questions
+- FR02.2: Update exam (modify selected questions)
+- FR02.3: Delete exam
+- FR02.4: List exams
+
+Exam Configuration:
+- FR02.5: Define answer format:
+  - (A) Letters (A, B, C, …)
+  - (B) Powers of 2 (1, 2, 4, 8, 16, …)
+
+Presentation Rules:
+- FR02.6: If format = letters:
+  - Provide space for students to mark selected letters
+- FR02.7: If format = powers of 2:
+  - Provide space for students to write the sum of selected alternatives
+
+FR03 — Exam Generation (PDF + CSV)
+The system must generate individualized exams and corresponding answer keys.
+
+Inputs:
+- FR03.1: Number of exams to generate (user-defined)
+
+Processing:
+- FR03.2: For each exam:
+  - Randomize question order
+  - Randomize alternatives order
+
+Outputs:
+- FR03.3: Generate individual PDF exams containing:
+  - Header:
+    - Course/subject name
+    - Instructor name
+    - Date
+  - Body with questions
+  - Footer:
+    - Unique exam identifier (exam number)
+  - Final section:
+    - Student name field
+    - CPF field
+
+- FR03.4: Generate a CSV file with answer keys:
+  - Each row represents one exam
+  - Structure:
+    - Exam number
+    - Correct answers per question:
+      - Letters OR
+      - Sum of alternatives
+
+FR04 — Exam Correction
+The system must support automated grading of exams.
+
+Inputs:
+- FR04.1: Answer key CSV
+- FR04.2: Student responses CSV (e.g., from Google Forms)
+
+Features:
+- FR04.3: Match student responses to exam number
+- FR04.4: Grade each question
+
+Correction Modes:
+- FR04.5: Strict grading:
+  - Any incorrect or missing alternative → score = 0 for the question
+- FR04.6: Partial grading:
+  - Score proportional to correctly selected/unselected alternatives
+
+FR05 — Grade Report Generation
+The system must generate a report with student grades.
+
+Features:
+- FR05.1: Calculate total score per student
+- FR05.2: Generate report including:
+  - Student identification
+  - Exam number
+  - Final score
+- FR05.3: Export report (CSV or similar format)
+
+2. Non-Functional Requirements (NFR)
+
+NFR01 — System Architecture
+- NFR01.1: The system must be a web application
+- NFR01.2: Frontend must be implemented using React with TypeScript
+- NFR01.3: Backend must be implemented using Node.js with TypeScript
+- NFR01.4: Must follow a client-server architecture
+
+NFR02 — Acceptance Testing
+- NFR02.1: Test scenarios must be written in Gherkin
+- NFR02.2: Use Cucumber
+- NFR02.3: Tests must cover:
+  - Question management
+  - Exam creation
+  - PDF generation
+  - Grading
+
+NFR03 — Randomization
+- NFR03.1: The system must randomize:
+  - Order of questions
+  - Order of alternatives
+- NFR03.2: Each generated exam must be unique
+
+NFR04 — Usability
+- NFR04.1: Interface must support intuitive:
+  - Question selection
+  - Exam configuration
+- NFR04.2: Forms must be clear and structured
+
+NFR05 — File Interoperability
+- NFR05.1: Must support export:
+  - PDF (exams)
+  - CSV (answer keys and reports)
+- NFR05.2: Must support import:
+  - CSV (student responses)
+
+NFR06 — Data Consistency
+- NFR06.1: Answer key must match:
+  - The randomized structure of each exam
+- NFR06.2: Correct mapping between:
+  - Exam number ↔ answers ↔ students
+
+NFR07 — Performance (Implicit)
+- NFR07.1: Must handle generation of multiple exams efficiently
+- NFR07.2: Grading process must scale to class size
+
+NFR08 — Code Quality (Derived)
+- NFR08.1: Code must ensure:
+  - Readability
+  - Modularity
+  - Reusability
+  - Extensibility
+- NFR08.2: Must be maintainable and reviewable
+
+3. Agent-Oriented Notes
+
+These points are important for an AI agent building the system:
+
+- The system is composed of 4 core modules:
+  1. Question Management
+  2. Exam Management
+  3. Exam Generation (PDF + CSV)
+  4. Grading & Reporting
+
+- Strong dependencies:
+  - Exams depend on questions
+  - Grading depends on generated CSV structure
+
+- The system has two grading strategies (configurable)
+
+- The answer format (letters vs powers of 2) impacts:
+  - UI
+  - PDF layout
+  - CSV format
+  - Grading logic
