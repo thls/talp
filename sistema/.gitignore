@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.DS_Store
+*.log
+.env
+
+data/questions.json
+data/exams.json
+
+data/generated
+data/generated/**
+
