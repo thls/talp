@@ -9,6 +9,7 @@ export default function HomePage() {
       <div style={{ marginTop: 16, display: "flex", gap: 12 }}>
         <a href="/questions">Questões (FR01)</a>
         <a href="/exams">Exames (FR02)</a>
+        <a href="/grading">Correção (FR04)</a>
       </div>
     </main>
   );
