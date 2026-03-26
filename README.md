@@ -1,23 +1,26 @@
-# TALP (Monorepo)
+# TalP (Next.js 16 + Docker)
 
-Monorepo com:
-- Frontend: React + TypeScript (Vite)
-- Backend: Node.js + TypeScript (Express)
-- Integração dev via proxy do Vite (`/api/*`)
+Este repositório contém um esqueleto do sistema TalP com:
+- Next.js 16 (App Router) + TypeScript
+- `Dockerfile` e `docker-compose.yml` para desenvolvimento e build
 
-## Pré-requisitos
-- Node.js instalado
-- Yarn instalado
+## Requisitos
+- Docker Engine + Docker Compose
 
-## Setup
-1. Copie os exemplos de `.env`:
-   - `apps/api/.env.example` -> `apps/api/.env`
-   - `apps/web/.env.example` -> `apps/web/.env`
-2. Instale dependências na raiz:
-   - `yarn install`
-3. Rode em desenvolvimento:
-   - `yarn dev`
+## Rodar
+1. Subir em modo desenvolvimento:
+   - `docker compose up --build`
+2. Acessar:
+   - `http://localhost:3000`
 
-## Endpoints de verificação
-- Backend: `GET /api/health`
+## Healthcheck (sanidade)
+- `GET http://localhost:3000/api/health`
+
+## Próximos passos
+Implementar os fluxos descritos em `system_requirements.txt`:
+- CRUD de questões
+- CRUD de exames
+- geração de provas individualizadas (PDF/CSV)
+- importação e correção (strict/partial)
+- geração de relatório
 
