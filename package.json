@@ -1,0 +1,14 @@
+{
+  "name": "talp",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"yarn workspace api dev\" \"yarn workspace web dev\"",
+    "build": "yarn workspaces foreach run build",
+    "lint": "yarn workspaces foreach run lint",
+    "typecheck": "yarn workspaces foreach run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "*"
+  }
+}
