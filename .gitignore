@@ -5,3 +5,5 @@ out
 *.log
 .env
 
+data/questions.json
+
