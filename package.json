@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "archiver": "7.0.1",
     "next": "16.0.7",
     "pdf-lib": "1.17.1",
     "react": "18.2.0",

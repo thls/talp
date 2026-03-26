@@ -35,6 +35,9 @@ export default async function GeneratedBatchPage(props: Props) {
       </div>
 
       <div style={{ marginTop: 18, display: "grid", gap: 8 }}>
+        <a href={`/api/generated/${batchId}/zip`} style={{ fontWeight: 700 }}>
+          Baixar tudo (ZIP)
+        </a>
         <a href={`/api/generated/${batchId}/answer-key`} style={{ fontWeight: 600 }}>
           Baixar gabarito (CSV)
         </a>

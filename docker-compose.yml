@@ -1,6 +1,6 @@
 services:
   web:
-    image: talp:fr01
+    image: talp:fr03
     ports:
       - "3000:3000"
     environment:
